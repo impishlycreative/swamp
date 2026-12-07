@@ -15,7 +15,7 @@ void source(inout vec3 c,vec2 o,float s,float seed){
 vec2 q=(uv-o)/s;float y=q.y;float w=wind*.6;
 vec2 sp=vec2(q.x-w*y,y);
 float billow=fbm(vec2(sp.x*2.6,sp.y*2.4-t*.40)+seed);
-float plume=exp(-pow(sp.x/(.32+max(y,0.)*.56),2.))*smoothstep(-.06,.12,y)*(1.-smoothstep(1.4,4.8,y));
+float plume=exp(-pow(abs(sp.x/(.32+max(y,0.)*.56)),2.))*smoothstep(-.06,.12,y)*(1.-smoothstep(1.4,4.8,y));
 float d=clamp(plume*smoothstep(.22,.74,billow)*smoke*.83,0.,.86);
 c=mix(c,mix(vec3(.09,.08,.08),vec3(.26,.24,.23),billow),d);
 float n=fbm(vec2(q.x*4.5-w*y,q.y*3.5-t*1.8)+seed);
@@ -28,7 +28,7 @@ float glow=exp(-dot(q*vec2(1.15,.85),q*vec2(1.15,.85))*2.2)*(.12+.12*n)*fire;
 c+=vec3(1.,.31,.045)*glow;
 c=mix(c,flame,clamp(f*1.55,0.,1.));
 }
-void main(){float h=exp(-pow((uv.x-.86)*13.,2.)-pow((uv.y-.23)*5.,2.))*fire;
+void main(){float h=exp(-pow(abs((uv.x-.86)*13.),2.)-pow(abs((uv.y-.23)*5.),2.))*fire;
 vec2 st=uv+vec2((noise(uv*vec2(80.,20.)+vec2(0.,-t*2.))-.5)*.003*h,0.);
 vec3 c=texture2D(backdrop,clamp(st,0.,1.)).rgb;
 source(c,vec2(.34,.29),.105,2.);source(c,vec2(.62,.45),.09,9.);source(c,vec2(.88,.15),.13,14.);
