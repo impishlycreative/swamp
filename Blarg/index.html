@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blarg · Fire & Smoke</title>
+<style>body{margin:0;background:#121214;color:#eee;font:15px system-ui}main{max-width:1440px;margin:auto;padding:16px}h1{margin:0 0 8px;font-size:23px}canvas{width:100%;aspect-ratio:1648/928;display:block;background:#211d1b;border:1px solid #444}section{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:12px 0}label{display:flex;gap:7px;align-items:center}input{accent-color:#e78240}small{color:#aaa}button{background:#333;color:white;border:1px solid #666;padding:8px;border-radius:5px}</style>
+<main><h1>Blarg <small>v0.1.0 · WebGL fire and smoke</small></h1><canvas id="view"></canvas><section><label>Fire <input id="fire" type="range" min="0" max="2" step=".01" value="1"></label><label>Smoke <input id="smoke" type="range" min="0" max="2" step=".01" value="1"></label><label>Wind <input id="wind" type="range" min="-1" max="1" step=".01" value=".35"></label><button id="pause">Pause</button><label>Backdrop <input id="file" type="file" accept="image/*"></label></section><small id="status">Loading backdrop…</small><p><small>Fictional scene. Flames, smoke, glow and heat shimmer are generated live, not recorded video.</small></p></main>
+<script>
+const cv=document.querySelector('#view'),status=document.querySelector('#status'),gl=cv.getContext('webgl',{alpha:false,antialias:false});
+if(!gl){status.textContent='WebGL unavailable.';throw Error('WebGL unavailable');}
+const vs='attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+const fs=`precision mediump float;
+varying vec2 uv;uniform sampler2D backdrop;uniform float t,fire,smoke,wind;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return v;}
+void source(inout vec3 c,vec2 o,float s,float seed){
+vec2 q=(uv-o)/s;float y=q.y;float w=wind*.6;
+vec2 sp=vec2(q.x-w*y,y);
+float billow=fbm(vec2(sp.x*2.6,sp.y*2.4-t*.40)+seed);
+float plume=exp(-pow(sp.x/(.32+max(y,0.)*.56),2.))*smoothstep(-.06,.12,y)*(1.-smoothstep(1.4,4.8,y));
+float d=clamp(plume*smoothstep(.22,.74,billow)*smoke*.83,0.,.86);
+c=mix(c,mix(vec3(.09,.08,.08),vec3(.26,.24,.23),billow),d);
+float n=fbm(vec2(q.x*4.5-w*y,q.y*3.5-t*1.8)+seed);
+float reach=max(.08,1.13-.72*y);
+float edge=1.-smoothstep(reach*.2,reach,abs(q.x-w*y*.28+(n-.5)*.55));
+float f=edge*smoothstep(-.14,.05,y)*(1.-smoothstep(.18,.98,y+(n-.52)*.92))*smoothstep(.24,.72,n)*fire;
+float core=clamp(f*2.2,0.,1.);
+vec3 flame=mix(vec3(1.,.16,.015),vec3(1.,.92,.43),core);
+float glow=exp(-dot(q*vec2(1.15,.85),q*vec2(1.15,.85))*2.2)*(.12+.12*n)*fire;
+c+=vec3(1.,.31,.045)*glow;
+c=mix(c,flame,clamp(f*1.55,0.,1.));
+}
+void main(){float h=exp(-pow((uv.x-.86)*13.,2.)-pow((uv.y-.23)*5.,2.))*fire;
+vec2 st=uv+vec2((noise(uv*vec2(80.,20.)+vec2(0.,-t*2.))-.5)*.003*h,0.);
+vec3 c=texture2D(backdrop,clamp(st,0.,1.)).rgb;
+source(c,vec2(.34,.29),.105,2.);source(c,vec2(.62,.45),.09,9.);source(c,vec2(.88,.15),.13,14.);
+gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+let program=gl.createProgram();try{gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}catch(e){status.textContent=e.message;throw e;}gl.useProgram(program);
+let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);let p=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
+let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([45,39,36,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+function load(src,local=false){let im=new Image();im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);status.textContent='Backdrop loaded · animated GLSL effects active';if(local)URL.revokeObjectURL(src);};im.onerror=()=>{status.textContent='Choose the Colosseum backdrop using the file selector.';if(local)URL.revokeObjectURL(src);};im.src=src;}load('backdrop.jpg');
+document.querySelector('#file').onchange=e=>{if(e.target.files[0])load(URL.createObjectURL(e.target.files[0]),true);};
+const ids=['t','fire','smoke','wind'],loc=Object.fromEntries(ids.map(k=>[k,gl.getUniformLocation(program,k)]));let time=0,last=performance.now(),paused=false;document.querySelector('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';};
+function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)time+=dt;let w=Math.min(1280,Math.max(1,Math.round(cv.clientWidth*Math.min(devicePixelRatio,1.25)))),h=Math.round(w*928/1648);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}gl.viewport(0,0,w,h);gl.uniform1f(loc.t,time);for(let k of ids.slice(1))gl.uniform1f(loc[k],Number(document.querySelector('#'+k).value));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(frame);}requestAnimationFrame(frame);
+</script></html>
