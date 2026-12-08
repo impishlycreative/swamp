@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blarg · The Wisp Grove</title>
+<style>html,body{margin:0;background:#050b0e;color:#d8e9df;font:15px system-ui}main{max-width:1450px;margin:auto;padding:14px}h1{font-size:24px;margin:0 0 9px}small{color:#8aa99f}canvas{display:block;width:100%;aspect-ratio:16/9;background:#03080c}nav{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0}a{color:#a3ded2}button{background:#19332f;color:#e4fff5;border:1px solid #52776d;padding:8px 15px;border-radius:6px}label{display:inline-flex;align-items:center;gap:8px}input{accent-color:#80e9d7}</style></head>
+<body><main><h1>The Wisp Grove <small>Blarg · v0.1.0 · WebGL procedural night forest</small></h1><canvas id="scene" aria-label="Ancient twisted tree in a moonlit Irish forest with three orbiting blue green will-o-the-wisps"></canvas><nav><button id="pause">Pause</button><label>Wisp glow <input id="glow" type="range" min=".2" max="2" value="1" step=".05"></label><label>Night exposure <input id="exposure" type="range" min=".5" max="2" value="1" step=".05"></label><a href="../index.html">Blarg</a><a href="../../index.html">Swamp index</a></nav><small id="status">Initializing WebGL…</small><p><small>Three smooth independent 3D orbits with depth occlusion, shader-driven bark, foliage, moss, mist and dynamic local light. Silent by design.</small></p></main>
+<script>
+const canvas=document.querySelector('#scene'),status=document.querySelector('#status'),gl=canvas.getContext('webgl',{alpha:false,antialias:false});
+if(!gl){status.textContent='WebGL is unavailable in this browser';}else{
+const vs='attribute vec2 position;varying vec2 uv;void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}';
+const fs=`precision highp float;
+varying vec2 uv;uniform vec2 resolution;uniform float time,glow,exposure;
+#define PI 3.14159265
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec2(17.,9.);a*=.5;}return s;}
+float sdCapsule(vec3 p,vec3 a,vec3 b,float r){vec3 q=p-a,v=b-a;return length(q-v*clamp(dot(q,v)/dot(v,v),0.,1.))-r;}
+float tree(vec3 p){
+float d=sdCapsule(p,vec3(0.,-.4,0.),vec3(.06,3.8,0.),.51);
+d=min(d,sdCapsule(p,vec3(.04,2.7,0.),vec3(-1.7,4.25,.15),.24));
+d=min(d,sdCapsule(p,vec3(.04,3.0,0.),vec3(1.7,4.7,-.4),.24));
+d=min(d,sdCapsule(p,vec3(.05,3.55,0.),vec3(-.85,5.65,-.5),.19));
+d=min(d,sdCapsule(p,vec3(.03,3.7,0.),vec3(1.1,5.8,.15),.17));
+for(int i=0;i<6;i++){float a=float(i)*1.047;vec3 end=vec3(cos(a)*1.45,.0,sin(a)*1.35);d=min(d,sdCapsule(p,vec3(0.,.65,0.),end,.18));}
+float bark=fbm(vec2(atan(p.z,p.x)*6.,p.y*3.4))*.10;
+return d+bark*.45;
+}
+float leaves(vec3 p){
+float wind=.035*sin(time*.55+p.x*1.7+p.z*.9)*smoothstep(3.,6.,p.y);
+p.x+=wind;
+float d=length((p-vec3(0.,5.65,0.))/vec3(2.85,1.28,1.65))-1.;
+d=min(d,length((p-vec3(-1.6,4.65,.0))/vec3(1.45,.75,1.0))-1.);
+d=min(d,length((p-vec3(1.7,4.8,-.4))/vec3(1.45,.85,1.0))-1.);
+return d*.85+(.5-fbm(p.xz*5.+p.y))* .12;
+}
+float distant(vec3 p){float n=fbm(p.xz*.45);float trunks=abs(sin(p.x*1.72+noise(p.xz*.2)*3.))*1.6;float d=trunks-.10;float treeHeight=2.5+2.*n;return max(d,p.y-treeHeight);}
+vec2 scene(vec3 p){
+vec2 r=vec2(p.y+.08*fbm(p.xz*2.),1.);
+float t=tree(p);if(t<r.x)r=vec2(t,2.);
+float l=leaves(p);if(l<r.x)r=vec2(l,3.);
+float back=distant(p);if(back<r.x&&abs(p.x)>3.0)r=vec2(back,4.);
+return r;
+}
+vec3 wisp(int i){float f=float(i),a=time*(.24+.065*f)+f*2.094;
+float radius=1.05+.40*sin(time*.13+f*1.8)+.30*sin(time*.23+f*3.);
+float y=1.45+f*1.18+.32*sin(time*.31+f*2.1)+.12*sin(a*2.);
+return vec3(cos(a)*radius,y,sin(a)*radius*.86);
+}
+vec3 normal(vec3 p){vec2 e=vec2(.012,0.);return normalize(vec3(scene(p+e.xyy).x-scene(p-e.xyy).x,scene(p+e.yxy).x-scene(p-e.yxy).x,scene(p+e.yyx).x-scene(p-e.yyx).x));}
+vec3 shade(vec3 p,vec3 n,float id){
+float tex=fbm(p.xz*7.+p.y*2.);
+vec3 base=id<1.5?mix(vec3(.032,.052,.034),vec3(.13,.16,.065),tex):id<2.5?mix(vec3(.055,.037,.029),vec3(.17,.12,.073),tex):id<3.5?mix(vec3(.025,.064,.037),vec3(.07,.13,.058),tex):vec3(.025,.047,.04);
+if(id>1.5&&id<2.5){float groove=pow(.5+.5*sin(atan(p.z,p.x)*24.+p.y*7.+tex*6.),8.);base*=1.-.65*groove;float moss=smoothstep(.49,.8,fbm(p.xz*5.+p.y));base=mix(base,vec3(.055,.12,.055),moss*.45);}
+vec3 col=base*(.11+.12*max(n.y,0.));
+for(int j=0;j<3;j++){vec3 v=wisp(j)-p;float d=dot(v,v);float nd=max(dot(n,normalize(v)),0.);vec3 tint=j==0?vec3(.38,.82,1.):j==1?vec3(.43,1.,.76):vec3(.65,.91,1.);col+=base*tint*glow*(2.4*nd+.15)/(.3+d*1.3);}
+return col;
+}
+void main(){
+vec2 q=(uv-.5)*vec2(resolution.x/resolution.y,1.);
+vec3 ro=vec3(0.,2.8,11.5),target=vec3(0.,2.8,0.);
+vec3 forward=normalize(target-ro),right=normalize(cross(forward,vec3(0,1,0))),up=cross(right,forward);
+vec3 rd=normalize(forward+q.x*right*1.15+q.y*up*1.15);
+vec3 col=mix(vec3(.006,.015,.032),vec3(.015,.038,.048),smoothstep(-.4,.6,rd.y));
+float star=step(.9985,hash(floor((uv+vec2(.01,0.))*resolution*.35)))*smoothstep(.04,.23,rd.y);
+col+=vec3(.5,.7,.85)*star*(.4+.6*hash(floor(uv*resolution*.35)+9.));
+float moon=exp(-pow(length((uv-vec2(.79,.84))*vec2(1.7,1.)),2.)*750.);
+col+=vec3(.16,.23,.30)*moon;
+float hit=100.,id=0.,t=0.;
+for(int k=0;k<92;k++){vec3 p=ro+rd*t;vec2 s=scene(p);if(s.x<.014){hit=t;id=s.y;break;}t+=clamp(s.x*.72,.035,.45);if(t>34.)break;}
+if(hit<100.){vec3 p=ro+rd*hit,n=normal(p);col=shade(p,n,id);float fog=1.-exp(-hit*.028);col=mix(col,vec3(.016,.043,.051),fog*.65);}
+for(int j=0;j<3;j++){vec3 wp=wisp(j),v=wp-ro;float depth=dot(v,rd),side=length(v-rd*depth);if(depth>0.&&depth<hit){vec3 tint=j==0?vec3(.4,.85,1.):j==1?vec3(.48,1.,.78):vec3(.7,.92,1.);float halo=exp(-side*side*12.)*.20+exp(-side*side*145.)*.75;float core=exp(-side*side*1400.);col+=tint*glow*halo+vec3(.9,1.,.96)*core*1.3;}}
+float mist=exp(-pow((uv.y-.21)*7.,2.))*(.03+.06*fbm(uv*vec2(7.,3.)+vec2(time*.018,0.)));col+=vec3(.13,.25,.25)*mist;
+col=vec3(1.)-exp(-col*exposure*1.5);col=pow(col,vec3(.88));col*=1.-.27*dot(q*.55,q*.55);
+gl_FragColor=vec4(col,1.);
+}`;
+function compile(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+try{
+const prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,vs));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
+const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const pos=gl.getAttribLocation(prog,'position');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+const loc={resolution:gl.getUniformLocation(prog,'resolution'),time:gl.getUniformLocation(prog,'time'),glow:gl.getUniformLocation(prog,'glow'),exposure:gl.getUniformLocation(prog,'exposure')};let clock=0,last=performance.now(),paused=false;
+document.querySelector('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';};
+function frame(now){if(!paused)clock+=Math.min(.05,(now-last)/1000);last=now;const w=Math.min(1100,Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.25)))),h=Math.round(w*9/16);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.uniform2f(loc.resolution,w,h);gl.uniform1f(loc.time,clock);gl.uniform1f(loc.glow,Number(document.querySelector('#glow').value));gl.uniform1f(loc.exposure,Number(document.querySelector('#exposure').value));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(frame);}
+status.textContent='WebGL shader scene active · three wisps · no audio';requestAnimationFrame(frame);
+}catch(e){status.textContent='Shader error: '+e.message;console.error(e);}
+}
+</script></body></html>
