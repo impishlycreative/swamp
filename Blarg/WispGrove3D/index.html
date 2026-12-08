@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wisp Grove 3D · Hybrid prototype 0.1.0</title>
+<style>html,body{margin:0;background:#060e12;color:#dce8e5;font:14px system-ui}main{max-width:1100px;margin:auto;padding:14px}canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:12px;touch-action:pan-y;background:#08141c}.controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 0}label{display:flex;align-items:center;gap:7px}input{accent-color:#9de8d6}a{color:#a6e3ff}button{padding:7px 12px;background:#203b3c;color:white;border:1px solid #577;border-radius:6px}small{color:#a7bfbd}</style></head><body><main>
+<h2>Wisp Grove · Hybrid 3D <small>v0.1.0</small></h2><p>Mesh-based forest, procedural materials and three travelling lights. Compare performance with <a href="../WispGrove/index.html">the ray-marched original</a>.</p>
+<canvas id="view"></canvas><div class="controls"><strong id="fps">FPS: —</strong><span id="res">Resolution: —</span><label>Wisp speed <input id="speed" type="range" min=".25" max="6" step=".25" value="1"><output id="speedText">1×</output></label><label>Glow <input id="glow" type="range" min=".3" max="3" step=".1" value="1.3"></label><label>Resolution <select id="quality"><option value="1">100%</option><option value=".8">80%</option><option value=".65">65%</option></select></label><button id="pause">Pause</button></div>
+<p id="status">Loading Babylon.js…</p><small>Performance comparison is meaningful only at matching render resolution. The original scene remains unchanged.</small>
+</main><script src="https://cdn.babylonjs.com/babylon.js"></script><script>
+(function(){
+const status=document.getElementById('status'),canvas=document.getElementById('view');
+if(!window.BABYLON){status.textContent='Babylon.js could not load. Check your connection.';return;}
+const B=BABYLON,engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false},true);
+const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.008,.021,.034,1);
+scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogDensity=.019;scene.fogColor=new B.Color3(.015,.038,.049);
+const camera=new B.FreeCamera('camera',new B.Vector3(0,3.1,12),scene);camera.setTarget(new B.Vector3(0,3,0));camera.fov=.95;camera.minZ=.1;camera.maxZ=90;
+const ambient=new B.HemisphericLight('moon',new B.Vector3(-.3,1,.5),scene);ambient.intensity=.34;ambient.diffuse=new B.Color3(.29,.43,.52);ambient.groundColor=new B.Color3(.02,.06,.055);
+function mat(name,color,rough){const m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(color);m.specularColor=new B.Color3(.045,.065,.05);m.specularPower=rough||28;return m;}
+const bark=mat('wet old bark','#29392c',18),backBark=mat('distant bark','#27342d',20),leaf=mat('deep foliage','#1b392d',18),leaf2=mat('olive foliage','#28432d',22),moss=mat('hanging moss','#344d3b',15),groundMat=mat('mud and grass','#26372d',15);
+const ground=B.MeshBuilder.CreateGround('terrain',{width:90,height:90,subdivisions:1},scene);ground.material=groundMat;
+const rand=(n)=>{let x=Math.sin(n*127.1+78.23)*43758.5453;return x-Math.floor(x);};
+function limb(name,a,b,r1,r2,material){const d=b.subtract(a),length=d.length();const mesh=B.MeshBuilder.CreateCylinder(name,{height:length,diameterTop:r2*2,diameterBottom:r1*2,tessellation:7},scene);mesh.position=a.add(b).scale(.5);mesh.rotationQuaternion=B.Quaternion.FromUnitVectorsToRef?null:null;const up=new B.Vector3(0,1,0);mesh.rotationQuaternion=B.Quaternion.RotationAxis(B.Vector3.Cross(up,d).normalize(),Math.acos(B.Scalar.Clamp(B.Vector3.Dot(up,d.normalize()),-1,1)));mesh.material=material;return mesh;}
+const trees=[];
+function tree(x,z,h,seed,major){const root=new B.TransformNode('tree'+seed,scene);const pos=new B.Vector3(x,0,z);
+const trunk=limb('trunk',pos,pos.add(new B.Vector3(.18,h,0)),major?.58:.20,major?.32:.12,major?bark:backBark);trunk.parent=root;
+for(let j=0;j<(major?7:3);j++){const ang=j*2.399+seed,rad=major?2.3:.8;const a=pos.add(new B.Vector3(0,.35,0)),b=pos.add(new B.Vector3(Math.cos(ang)*rad,.05,Math.sin(ang)*rad));const m=limb('root',a,b,major?.24:.08,.02,bark);m.parent=root;}
+const crowns=[];for(let j=0;j<(major?8:4);j++){const ang=j*2.4+seed;const yy=h*(.58+.34*rand(j+seed));const len=(major?3.1:1.35)*(.65+.55*rand(seed+j*3));const a=pos.add(new B.Vector3(.15,yy,0)),b=a.add(new B.Vector3(Math.cos(ang)*len,.4+rand(j+8)*1.2,Math.sin(ang)*len));const branch=limb('branch',a,b,major?.20:.085,.035,major?bark:backBark);branch.parent=root;
+const crown=B.MeshBuilder.CreateSphere('crown',{diameter:1,segments:7},scene);crown.position=b;crown.scaling.set(major?1.55:.9,major?1.0:.65,major?1.25:.78);crown.material=j%2?leaf:leaf2;crowns.push(crown);
+if(major||j%2===0){for(let k=0;k<(major?5:3);k++){const mx=b.x+(rand(seed*31+j*7+k)-.5)*(major?2.2:1.2),mz=b.z+(rand(seed*13+j*17+k)-.5)*(major?1.5:1.0);const top=b.y-.2;const end=top-(major?1.3: .65)-rand(seed+j*11+k)* (major?1.8:.8);const strand=limb('moss',new B.Vector3(mx,top,mz),new B.Vector3(mx+.15,end,mz+.06),.018,.009,moss);strand.parent=root;}}}
+trees.push({x,z,h,crowns});return root;}
+tree(0,0,5.5,7,true);
+for(let i=0;i<9;i++){const angle=i*2.399+.3,r=6.4+(i%3)*1.35;tree(Math.cos(angle)*r,Math.sin(angle)*r,2.7+rand(i+19)*1.7,i+20,false);}
+const fireflies=[];const hues=['#8ad9ff','#90ffca','#c5e9ff'];
+for(let i=0;i<3;i++){const orb=B.MeshBuilder.CreateSphere('wisp'+i,{diameter:.19,segments:12},scene);const em=new B.StandardMaterial('wispGlow'+i,scene);em.disableLighting=true;em.emissiveColor=B.Color3.FromHexString(hues[i]);orb.material=em;const light=new B.PointLight('wispLight'+i,new B.Vector3(0,2,0),scene);light.diffuse=B.Color3.FromHexString(hues[i]);light.intensity=2.6;light.range=6;fireflies.push({orb,light});}
+const glow=new B.GlowLayer('glow',scene,{blurKernelSize:32});glow.intensity=.8;
+let time=0,paused=false,last=performance.now(),frameCount=0,lastFps=last;
+document.getElementById('pause').onclick=()=>{paused=!paused;document.getElementById('pause').textContent=paused?'Resume':'Pause';};
+const speed=document.getElementById('speed'),quality=document.getElementById('quality');quality.onchange=()=>resize();
+function resize(){engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio,1.5)*Number(quality.value)));engine.resize();document.getElementById('res').textContent='Resolution: '+engine.getRenderWidth()+'×'+engine.getRenderHeight();}
+window.addEventListener('resize',resize);resize();
+const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+engine.runRenderLoop(()=>{const now=performance.now(),dt=Math.min(.08,(now-last)/1000);last=now;if(!paused)time+=dt*Number(speed.value);document.getElementById('speedText').textContent=Number(speed.value).toFixed(2)+'×';
+for(let i=0;i<3;i++){const f=i,a=time*(.7+.13*f)+f*2.094,r=1.75+.65*Math.sin(time*.23+f*1.8);const home=new B.Vector3(Math.cos(a)*r,1.6+f*1.1+.3*Math.sin(time*.42+f),Math.sin(a)*r*.86);
+const phase=(time+f*15)%45,visit=Math.floor((time+f*15)/45),target=trees[1+((f+visit)%Math.min(6,trees.length-1))];const theta=-1.75+2.3*smooth(12,23,phase);
+const destination=new B.Vector3(target.x+1.2*Math.sin(theta),target.h+.55+.18*Math.sin(phase),target.z+1.2*Math.cos(theta));
+const mix=smooth(7,13,phase)*(1-smooth(23,30,phase));const p=B.Vector3.Lerp(home,destination,mix);fireflies[i].orb.position.copyFrom(p);fireflies[i].light.position.copyFrom(p);fireflies[i].light.intensity=Number(document.getElementById('glow').value)*2.6;}
+scene.render();frameCount++;if(now-lastFps>=1000){document.getElementById('fps').textContent='FPS: '+Math.round(frameCount*1000/(now-lastFps));frameCount=0;lastFps=now;}});
+status.textContent='Mesh-rendered forest active · three illuminated wisps · original untouched';
+})();
+</script></body></html>
