@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blarg · The Wisp Grove</title>
 <style>html,body{margin:0;background:#050b0e;color:#d8e9df;font:15px system-ui}main{max-width:1450px;margin:auto;padding:14px}h1{font-size:24px;margin:0 0 9px}small{color:#8aa99f}canvas{display:block;width:100%;aspect-ratio:16/9;background:#03080c}nav{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}nav label{flex-wrap:wrap}nav input{max-width:145px}output{min-width:3.5em;font-variant-numeric:tabular-nums}a{color:#a3ded2}button{background:#19332f;color:#e4fff5;border:1px solid #52776d;padding:8px 15px;border-radius:6px}label{display:inline-flex;align-items:center;gap:8px}input{accent-color:#80e9d7}</style></head>
-<body><main><h1>The Wisp Grove <small>Blarg · v0.1.1 · WebGL procedural night forest</small></h1><canvas id="scene" aria-label="Ancient twisted tree in a moonlit Irish forest with three orbiting blue green will-o-the-wisps"></canvas><nav><button id="pause">Pause</button><label>Wisp glow <input id="glow" type="range" min=".2" max="2" value="1" step=".05"></label><label>Wisp speed <input id="speed" type="range" min="0" max="3" value="1" step=".05"><output id="speedValue">1.00×</output></label><label>Night exposure <input id="exposure" type="range" min=".5" max="2" value="1" step=".05"></label><a href="../index.html">Blarg</a><a href="../../index.html">Swamp index</a></nav><small id="status">Initializing WebGL…</small><p><small>Three smooth independent 3D orbits with depth occlusion, shader-driven bark, foliage, moss, mist and dynamic local light. Silent by design.</small></p></main>
+<body><main><h1>The Wisp Grove <small>Blarg · v0.2.0 · WebGL procedural night forest</small></h1><canvas id="scene" aria-label="Ancient twisted tree in a moonlit Irish forest with three orbiting blue green will-o-the-wisps"></canvas><nav><button id="pause">Pause</button><label>Wisp glow <input id="glow" type="range" min=".2" max="2" value="1" step=".05"></label><label>Wisp speed <input id="speed" type="range" min="0" max="12" value="1" step=".05"><output id="speedValue">1.00×</output></label><label>Night exposure <input id="exposure" type="range" min=".5" max="2" value="1" step=".05"></label><a href="../index.html">Blarg</a><a href="../../index.html">Swamp index</a></nav><small id="status">Initializing WebGL…</small><p><small>Ancient swamp oaks, draping Spanish moss, exposed roots, wet ground and three independently orbiting wisps. Wisp speed 1× is deliberately gentle; 6–12× is dramatically faster. Silent by design.</small></p></main>
 <script>
 const canvas=document.querySelector('#scene'),status=document.querySelector('#status'),gl=canvas.getContext('webgl',{alpha:false,antialias:false});
 if(!gl){status.textContent='WebGL is unavailable in this browser';}else{
@@ -14,11 +14,17 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec2(17.,9.);a*=.5;}return s;}
 float sdCapsule(vec3 p,vec3 a,vec3 b,float r){vec3 q=p-a,v=b-a;return length(q-v*clamp(dot(q,v)/dot(v,v),0.,1.))-r;}
 float tree(vec3 p){
-float d=sdCapsule(p,vec3(0.,-.4,0.),vec3(.06,3.8,0.),.51);
+float d=sdCapsule(p,vec3(-.12,-.4,.08),vec3(.14,3.8,-.10),.58);
+d=min(d,sdCapsule(p,vec3(-.10,.5,0.),vec3(-1.8,.03,.7),.20));
+d=min(d,sdCapsule(p,vec3(.10,.55,0.),vec3(1.7,.04,-.8),.22));
 d=min(d,sdCapsule(p,vec3(.04,2.7,0.),vec3(-1.7,4.25,.15),.24));
 d=min(d,sdCapsule(p,vec3(.04,3.0,0.),vec3(1.7,4.7,-.4),.24));
 d=min(d,sdCapsule(p,vec3(.05,3.55,0.),vec3(-.85,5.65,-.5),.19));
 d=min(d,sdCapsule(p,vec3(.03,3.7,0.),vec3(1.1,5.8,.15),.17));
+d=min(d,sdCapsule(p,vec3(-1.4,4.12,.1),vec3(-2.65,4.55,-.4),.14));
+d=min(d,sdCapsule(p,vec3(1.35,4.45,-.3),vec3(2.75,4.02,.25),.15));
+d=min(d,sdCapsule(p,vec3(-.5,5.2,-.4),vec3(-2.1,5.7,.3),.13));
+d=min(d,sdCapsule(p,vec3(.8,5.25,.1),vec3(2.25,5.75,-.2),.13));
 for(int i=0;i<6;i++){float a=float(i)*1.047;vec3 end=vec3(cos(a)*1.45,.0,sin(a)*1.35);d=min(d,sdCapsule(p,vec3(0.,.65,0.),end,.18));}
 float bark=fbm(vec2(atan(p.z,p.x)*6.,p.y*3.4))*.10;
 return d+bark*.45;
@@ -33,6 +39,22 @@ d=min(d,length((p-vec3(-1.6,4.65,.0))/vec3(1.45,.75,1.0))-1.);
 d=min(d,length((p-vec3(1.7,4.8,-.4))/vec3(1.45,.85,1.0))-1.);
 return d*.83+(.5-fbm(p.xz*7.+p.y*2.1))*.24;
 }
+float mossCurtains(vec3 p){
+  // Thin drooping strands anchored along several crooked limbs.
+  float d=100.;
+  for(int i=0;i<18;i++){
+    float f=float(i),a=f*2.39996;
+    float x=sin(a)*2.35,z=cos(a)*.93;
+    float anchor=4.35+.82*hash(vec2(f,2.));
+    float lengthDrop=.65+1.65*hash(vec2(f,5.));
+    vec3 q=p-vec3(x,anchor,z);
+    float sway=.08*sin(time*.65+f*1.9+q.y*1.2);
+    float strand=length(q.xz-vec2(sway,.06*sin(f*4.+q.y*1.5)))-(.018+.014*hash(vec2(f,3.)));
+    float ends=max(q.y,-lengthDrop-q.y);
+    d=min(d,max(strand,ends));
+  }
+  return d;
+}
 float distant(vec3 p){
   // Isolated tapered tree trunks and broken crowns, not infinite extruded stripes.
   float d=100.;
@@ -42,7 +64,11 @@ float distant(vec3 p){
     float h=2.7+1.4*hash(vec2(f,8.));
     vec3 q=p-vec3(center.x,0.,center.y);
     float trunk=sdCapsule(q,vec3(0.,0.,0.),vec3(.12*sin(f*2.),h,0.),.12+.05*hash(vec2(f,3.)));
-    float crown=length((q-vec3(0.,h-.25,0.))/vec3(.85+.25*hash(vec2(f,2.)),1.1,.78))-1.;
+    float crown=length((q-vec3(-.4,h-.2,0.))/vec3(.82,.66,.75))-1.;
+    crown=min(crown,length((q-vec3(.45,h+.08,.18))/vec3(.78,.58,.66))-1.);
+    crown=min(crown,length((q-vec3(-.8,h-.6,-.2))/vec3(.63,.46,.6))-1.);
+    float branch=sdCapsule(q,vec3(0.,h*.67,0.),vec3(.95,h+.05,.25),.09);
+    crown=min(crown,branch);
     crown+=.12*(.5-fbm(q.xz*3.+q.y*1.3+f*5.));
     d=min(d,min(trunk,crown*.7));
   }
@@ -52,19 +78,24 @@ vec2 scene(vec3 p){
 vec2 r=vec2(p.y+.08*fbm(p.xz*2.),1.);
 float t=tree(p);if(t<r.x)r=vec2(t,2.);
 float l=leaves(p);if(l<r.x)r=vec2(l,3.);
+float m=mossCurtains(p);if(m<r.x)r=vec2(m,5.);
 float back=distant(p);if(back<r.x)r=vec2(back,4.);
 return r;
 }
-vec3 wisp(int i){float f=float(i),a=wispTime*(.24+.065*f)+f*2.094;
-float radius=1.05+.40*sin(wispTime*.13+f*1.8)+.30*sin(wispTime*.23+f*3.);
-float y=1.45+f*1.18+.32*sin(wispTime*.31+f*2.1)+.12*sin(a*2.);
+vec3 wisp(int i){float f=float(i),a=wispTime*(.38+.095*f)+f*2.094;
+float radius=1.5+.55*sin(wispTime*.13+f*1.8)+.30*sin(wispTime*.23+f*3.);
+float y=1.4+f*1.18+.32*sin(wispTime*.31+f*2.1)+.12*sin(a*2.);
 return vec3(cos(a)*radius,y,sin(a)*radius*.86);
 }
 vec3 normal(vec3 p){vec2 e=vec2(.012,0.);return normalize(vec3(scene(p+e.xyy).x-scene(p-e.xyy).x,scene(p+e.yxy).x-scene(p-e.yxy).x,scene(p+e.yyx).x-scene(p-e.yyx).x));}
 vec3 shade(vec3 p,vec3 n,float id){
 float tex=fbm(p.xz*7.+p.y*2.);
-vec3 base=id<1.5?mix(vec3(.032,.052,.034),vec3(.13,.16,.065),tex):id<2.5?mix(vec3(.055,.037,.029),vec3(.17,.12,.073),tex):id<3.5?mix(vec3(.025,.064,.037),vec3(.07,.13,.058),tex):vec3(.025,.047,.04);
-if(id>1.5&&id<2.5){float groove=pow(.5+.5*sin(atan(p.z,p.x)*24.+p.y*7.+tex*6.),8.);base*=1.-.65*groove;float moss=smoothstep(.49,.8,fbm(p.xz*5.+p.y));base=mix(base,vec3(.055,.12,.055),moss*.45);}
+float wet=smoothstep(.58,.82,fbm(p.xz*3.1+7.));
+float rootMoss=smoothstep(.4,.72,fbm(p.xz*4.+p.y));
+
+vec3 base=id<1.5?mix(vec3(.019,.035,.028),vec3(.07,.11,.067),tex):id<2.5?mix(vec3(.055,.037,.029),vec3(.17,.12,.073),tex):id<3.5?mix(vec3(.025,.064,.037),vec3(.07,.13,.058),tex):id<4.5?vec3(.025,.047,.04):vec3(.075,.13,.085);
+if(id<1.5){base=mix(base,vec3(.018,.045,.051),wet*.67);base+=vec3(.035,.055,.06)*pow(max(n.y,0.),8.)*wet;}
+if(id>1.5&&id<2.5){float groove=pow(.5+.5*sin(atan(p.z,p.x)*24.+p.y*7.+tex*6.),8.);base*=1.-.65*groove;base=mix(base,vec3(.055,.12,.055),rootMoss*.55);}
 vec3 col=base*(.11+.12*max(n.y,0.));
 for(int j=0;j<3;j++){vec3 v=wisp(j)-p;float d=dot(v,v);float nd=max(dot(n,normalize(v)),0.);vec3 tint=j==0?vec3(.38,.82,1.):j==1?vec3(.43,1.,.76):vec3(.65,.91,1.);col+=base*tint*glow*(2.4*nd+.15)/(.3+d*1.3);}
 return col;
