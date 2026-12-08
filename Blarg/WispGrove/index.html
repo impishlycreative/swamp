@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blarg · The Wisp Grove</title>
 <style>html,body{margin:0;background:#050b0e;color:#d8e9df;font:15px system-ui}main{max-width:1450px;margin:auto;padding:14px}h1{font-size:24px;margin:0 0 9px}small{color:#8aa99f}canvas{display:block;width:100%;aspect-ratio:16/9;background:#03080c}nav{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}nav label{flex-wrap:wrap}nav input{max-width:145px}output{min-width:3.5em;font-variant-numeric:tabular-nums}a{color:#a3ded2}button{background:#19332f;color:#e4fff5;border:1px solid #52776d;padding:8px 15px;border-radius:6px}label{display:inline-flex;align-items:center;gap:8px}input{accent-color:#80e9d7}</style></head>
-<body><main><h1>The Wisp Grove <small>Blarg · v0.3.0 · WebGL procedural night forest</small></h1><canvas id="scene" aria-label="Ancient twisted tree in a moonlit Irish forest with three orbiting blue green will-o-the-wisps"></canvas><nav><button id="pause">Pause</button><label>Wisp glow <input id="glow" type="range" min=".2" max="2" value="1" step=".05"></label><label>Wisp speed <input id="speed" type="range" min=".25" max="6" value="1" step=".05"><output id="speedValue">1.00×</output></label><label>Night exposure <input id="exposure" type="range" min=".5" max="2" value="1" step=".05"></label><a href="../index.html">Blarg</a><a href="../../index.html">Swamp index</a></nav><small id="status">Initializing WebGL…</small> <output id="fps" aria-live="off" style="display:inline-block;margin-left:12px;font-variant-numeric:tabular-nums">FPS: --</output><p><small>Ancient swamp oaks, draping Spanish moss, exposed roots, wet ground and three independently orbiting wisps. Wisp speed 1× is gentle; higher settings increase actual travel speed smoothly. Silent by design.</small></p></main>
+<body><main><h1>The Wisp Grove <small>Blarg · v0.3.1 · WebGL procedural night forest</small></h1><canvas id="scene" aria-label="Ancient twisted tree in a moonlit Irish forest with three orbiting blue green will-o-the-wisps"></canvas><nav><button id="pause">Pause</button><label>Wisp glow <input id="glow" type="range" min=".2" max="2" value="1" step=".05"></label><label>Wisp speed <input id="speed" type="range" min=".25" max="6" value="1" step=".05"><output id="speedValue">1.00×</output></label><label>Night exposure <input id="exposure" type="range" min=".5" max="2" value="1" step=".05"></label><a href="../index.html">Blarg</a><a href="../../index.html">Swamp index</a></nav><small id="status">Initializing WebGL…</small> <output id="fps" aria-live="off" style="display:inline-block;margin-left:12px;font-variant-numeric:tabular-nums">FPS: --</output><p><small>Ancient swamp oaks, draping Spanish moss, exposed roots, wet ground and three independently orbiting wisps. Wisp speed 1× is gentle; higher settings increase actual travel speed smoothly. Silent by design.</small></p></main>
 <script>
 const canvas=document.querySelector('#scene'),status=document.querySelector('#status'),gl=canvas.getContext('webgl',{alpha:false,antialias:false});
 if(!gl){status.textContent='WebGL is unavailable in this browser';}else{
@@ -85,7 +85,21 @@ return r;
 vec3 wisp(int i){float f=float(i),a=wispTime*(.70+.13*f)+f*2.094;
 float radius=1.75+.65*sin(wispTime*.23+f*1.8)+.40*sin(wispTime*.37+f*3.);
 float y=1.4+f*1.18+.32*sin(wispTime*.42+f*2.1)+.12*sin(a*2.);
-return vec3(cos(a)*radius,y,sin(a)*radius*.86);
+vec3 home=vec3(cos(a)*radius,y,sin(a)*radius*.86);
+// Staggered exploration: only one wisp leaves at a time, then returns.
+// The destination uses the same positions and crown heights as distant().
+float cycle=45.,phase=mod(wispTime+f*15.,cycle);
+float depart=smoothstep(7.,13.,phase),returning=1.-smoothstep(21.,28.,phase);
+float excursion=depart*returning;
+float treeIndex=mod(f*2.+floor((wispTime+f*15.)/cycle),6.);
+float angle=treeIndex*2.39996+.3;
+vec2 center=vec2(cos(angle),sin(angle))*(5.7+mod(treeIndex*1.71,3.7));
+float height=2.7+1.4*hash(vec2(treeIndex,8.));
+// Hover just in front of the crown toward the viewer so it stays visible.
+vec3 destination=vec3(center.x,height+1.05,center.y+1.05);
+float inspect=clamp((phase-13.)/8.,0.,1.);
+destination+=vec3(.36*sin(inspect*6.283+f),.20*sin(inspect*9.42),.24*cos(inspect*6.283));
+return mix(home,destination,excursion);
 }
 vec3 normal(vec3 p){float e=.018;vec3 a=vec3(1.,-1.,-1.),b=vec3(-1.,-1.,1.),c=vec3(-1.,1.,-1.),d=vec3(1.,1.,1.);return normalize(a*scene(p+a*e).x+b*scene(p+b*e).x+c*scene(p+c*e).x+d*scene(p+d*e).x);}
 vec3 shade(vec3 p,vec3 n,float id){
