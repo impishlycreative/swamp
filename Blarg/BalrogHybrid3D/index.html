@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Balrog Hybrid 3D</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#090909;color:#eadbd1;font:14px system-ui}main{max-width:1350px;margin:auto;padding:16px}h1{margin:0 0 6px}a{color:#f4a86c}canvas{width:100%;height:min(70vh,720px);min-height:370px;display:block;touch-action:none;background:#090607;border:1px solid #513025;border-radius:12px}.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}label{display:flex;align-items:center;gap:6px}input{accent-color:#ff6929;width:100px}button,select{background:#312019;color:#f6e3d7;border:1px solid #87543b;border-radius:6px;padding:8px;cursor:pointer}button:focus-visible{outline:2px solid orange}small,#status{color:#bca497}#fps{font-weight:bold;color:#ffd199}</style></head>
-<body><main><h1>Balrog · Hybrid 3D <small>v0.4.0</small></h1><p>Orbit by dragging, zoom with the wheel or pinch. Reference-based Balrog anatomy: broad armored chest, curled horns, towering wings, fiery maw and molten fissures. <a href="../Balrog/index.html">Original Balrog</a> · <a href="../index.html">Blarg</a></p>
+<body><main><h1>Balrog · Hybrid 3D <small>v0.4.1</small></h1><p>Orbit by dragging, zoom with the wheel or pinch. Reference-based Balrog anatomy: broad armored chest, curled horns, towering wings, fiery maw and molten fissures. <a href="../Balrog/index.html">Original Balrog</a> · <a href="../index.html">Blarg</a></p>
 <canvas id="view" aria-label="Rotatable 3D fire demon"></canvas>
 <div class="controls"><strong id="fps">FPS: —</strong><label>Lava flow <input id="flow" type="range" min="0" max="4" step=".05" value="1"></label><label>Vein glow <input id="glow" type="range" min="0" max="3" step=".05" value="1.5"></label><label>Ambient <input id="ambient" type="range" min="0" max="1.5" step=".05" value=".22"></label><label>Flame <input id="flame" type="range" min="0" max="2" step=".05" value=".8"></label><label>Quality <select id="quality"><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option></select></label></div>
-<div class="controls"><button id="idle">Idle</button><button id="walk">Heavy walk</button><button id="swipe">Arm swipe</button><button id="smash">Ground smash</button><button id="roar">Roar</button><button id="pause">Pause</button><button id="reset">Reset view</button></div>
+<div class="controls"><button id="idle">Idle</button><button id="walk">Heavy walk</button><button id="swipe">Arm swipe</button><button id="smash">Ground smash</button><button id="roar">Roar</button><button id="light" aria-pressed="false">Inspection light: Off</button><button id="pause">Pause</button><button id="reset">Reset view</button></div>
 <p id="status">Loading 3D renderer…</p><small>Reference-led Balrog sculpt study: ram horns, craggy head, broad shoulders, bat wings and continuous molten cracks. Mesh rig is still a prototype, not a production skinned character. FPS varies by device. Existing demos remain unchanged.</small></main>
 <script src="https://cdn.babylonjs.com/babylon.js"></script><script>
 (()=>{
@@ -15,6 +15,12 @@ scene.clearColor=new B.Color4(.018,.011,.013,1);
 const camera=new B.ArcRotateCamera('orbit',Math.PI/2,Math.PI/2.2,13,new B.Vector3(0,3.1,0),scene);
 camera.attachControl(canvas,true);camera.lowerRadiusLimit=5;camera.upperRadiusLimit=24;camera.wheelPrecision=35;camera.pinchPrecision=90;camera.lowerBetaLimit=.12;camera.upperBetaLimit=Math.PI-.12;
 const hemi=new B.HemisphericLight('ambient',new B.Vector3(0,1,0),scene);hemi.intensity=.24;hemi.diffuse=new B.Color3(.4,.43,.48);
+const inspection=new B.DirectionalLight('inspection key',new B.Vector3(-.5,-.7,-.8),scene);
+inspection.diffuse=new B.Color3(1,.96,.9);inspection.intensity=0;
+const inspectionFill=new B.HemisphericLight('inspection fill',new B.Vector3(0,1,0),scene);
+inspectionFill.diffuse=new B.Color3(.85,.9,1);inspectionFill.groundColor=new B.Color3(.35,.4,.5);inspectionFill.intensity=0;
+let inspectionOn=false;
+$('light').onclick=()=>{inspectionOn=!inspectionOn;$('light').textContent='Inspection light: '+(inspectionOn?'On':'Off');$('light').setAttribute('aria-pressed',String(inspectionOn));inspection.intensity=inspectionOn?2.2:0;inspectionFill.intensity=inspectionOn?.85:0;};
 const fireLight=new B.PointLight('molten bounce',new B.Vector3(0,4,1.6),scene);fireLight.diffuse=new B.Color3(1,.19,.025);fireLight.intensity=1.6;fireLight.range=13;
 const floor=new B.StandardMaterial('obsidian floor',scene);floor.diffuseColor=new B.Color3(.045,.036,.038);floor.specularColor=new B.Color3(.05,.03,.025);
 const ground=B.MeshBuilder.CreateGround('ground',{width:50,height:50},scene);ground.material=floor;
@@ -120,7 +126,7 @@ const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 engine.runRenderLoop(()=>{
 const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
 if(!paused){time+=dt;actionTime+=dt;}
-rock.setFloat('time',time);rock.setFloat('flow',Number($('flow').value));rock.setFloat('glow',Number($('glow').value));rock.setFloat('ambient',Number($('ambient').value));
+rock.setFloat('time',time);rock.setFloat('flow',Number($('flow').value));rock.setFloat('glow',Number($('glow').value));rock.setFloat('ambient',Number($('ambient').value)+(inspectionOn?1.4:0));
 hemi.intensity=Number($('ambient').value)*1.1;fireLight.intensity=Number($('glow').value)*1.1;
 const phase=actionTime,walking=action==='walk',swing=action==='swipe'?Math.sin(Math.PI*ease(phase/1.1)):0,slam=action==='smash'?Math.sin(Math.PI*ease(phase/1.4)):0,roaring=action==='roar'?Math.sin(Math.PI*ease(phase/1.5)):0;
 hips.position.y=2.1+(walking?.13*Math.cos(phase*5):.025*Math.sin(time*1.3))-slam*.28;
@@ -137,6 +143,6 @@ flames.forEach((f,i)=>{const v=Number($('flame').value);f.scaling.y=v*(.55+.4*Ma
 if(action!=='idle'&&action!=='walk'&&phase>1.6){action='idle';actionTime=0;}
 scene.render();$('fps').textContent='FPS: '+Math.round(engine.getFps());
 });
-status.textContent='Reference-led v0.4 Balrog proportions · towering wings · ram horns · molten chest';
+status.textContent='v0.4.1 · inspection light toggle available · lava controls unchanged';
 })();
 </script></body></html>
