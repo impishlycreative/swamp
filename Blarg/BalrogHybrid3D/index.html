@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Balrog Hybrid 3D</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#090909;color:#eadbd1;font:14px system-ui}main{max-width:1350px;margin:auto;padding:16px}h1{margin:0 0 6px}a{color:#f4a86c}canvas{width:100%;height:min(70vh,720px);min-height:370px;display:block;touch-action:none;background:#090607;border:1px solid #513025;border-radius:12px}.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}label{display:flex;align-items:center;gap:6px}input{accent-color:#ff6929;width:100px}button,select{background:#312019;color:#f6e3d7;border:1px solid #87543b;border-radius:6px;padding:8px;cursor:pointer}button:focus-visible{outline:2px solid orange}small,#status{color:#bca497}#fps{font-weight:bold;color:#ffd199}</style></head>
-<body><main><h1>Balrog · Hybrid 3D <small>v0.4.1</small></h1><p>Orbit by dragging, zoom with the wheel or pinch. Reference-based Balrog anatomy: broad armored chest, curled horns, towering wings, fiery maw and molten fissures. <a href="../Balrog/index.html">Original Balrog</a> · <a href="../index.html">Blarg</a></p>
-<canvas id="view" aria-label="Rotatable 3D fire demon"></canvas>
+<body><main><h1>Balrog · Hybrid 3D <small>v0.5.0</small></h1><p>Orbit by dragging, zoom with the wheel or pinch. Reference-based Balrog anatomy: broad armored chest, curled horns, towering wings, fiery maw and molten fissures. <a href="../Balrog/index.html">Original Balrog</a> · <a href="../index.html">Blarg</a></p>
+<div id="hosted-model" style="position:relative;width:100%;height:min(70vh,720px);min-height:370px;border:1px solid #513025;border-radius:12px;overflow:hidden"><iframe title="Balrog of Morgoth — Sketchfab 3D model" src="https://sketchfab.com/models/7aef6b1ae7fe491e8c9ad18471829805/embed?autostart=1&ui_controls=1&ui_infos=1" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen loading="lazy" style="width:100%;height:100%;border:0"></iframe></div><p><button id="prototype-toggle" type="button">Show original procedural prototype</button> <small>Hosted model by archer1533 on Sketchfab. Native animation and lava controls apply only to the prototype below.</small></p><div id="prototype-wrap" hidden><canvas id="view" aria-label="Rotatable 3D fire demon"></canvas>
 <div class="controls"><strong id="fps">FPS: —</strong><label>Lava flow <input id="flow" type="range" min="0" max="4" step=".05" value="1"></label><label>Vein glow <input id="glow" type="range" min="0" max="3" step=".05" value="1.5"></label><label>Ambient <input id="ambient" type="range" min="0" max="1.5" step=".05" value=".22"></label><label>Flame <input id="flame" type="range" min="0" max="2" step=".05" value=".8"></label><label>Quality <select id="quality"><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option></select></label></div>
 <div class="controls"><button id="idle">Idle</button><button id="walk">Heavy walk</button><button id="swipe">Arm swipe</button><button id="smash">Ground smash</button><button id="roar">Roar</button><button id="light" aria-pressed="false">Inspection light: Off</button><button id="pause">Pause</button><button id="reset">Reset view</button></div>
-<p id="status">Loading 3D renderer…</p><small>Reference-led Balrog sculpt study: ram horns, craggy head, broad shoulders, bat wings and continuous molten cracks. Mesh rig is still a prototype, not a production skinned character. FPS varies by device. Existing demos remain unchanged.</small></main>
+<p id="status">Loading 3D renderer…</p></div><small>Hosted Balrog model above; the original procedural sculpt study remains optional: ram horns, craggy head, broad shoulders, bat wings and continuous molten cracks. Mesh rig is still a prototype, not a production skinned character. FPS varies by device. Existing demos remain unchanged.</small></main>
 <script src="https://cdn.babylonjs.com/babylon.js"></script><script>
 (()=>{
 const $=id=>document.getElementById(id),status=$('status'),canvas=$('view');
+$('prototype-toggle').onclick=()=>{const wrap=$('prototype-wrap');wrap.hidden=!wrap.hidden;$('prototype-toggle').textContent=wrap.hidden?'Show original procedural prototype':'Hide original procedural prototype';if(!wrap.hidden)setTimeout(()=>engine.resize(),30);};
 if(!window.BABYLON){status.textContent='Babylon.js failed to load';return;}
 const B=BABYLON,engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false},true),scene=new B.Scene(engine);
 scene.clearColor=new B.Color4(.018,.011,.013,1);
@@ -143,6 +144,6 @@ flames.forEach((f,i)=>{const v=Number($('flame').value);f.scaling.y=v*(.55+.4*Ma
 if(action!=='idle'&&action!=='walk'&&phase>1.6){action='idle';actionTime=0;}
 scene.render();$('fps').textContent='FPS: '+Math.round(engine.getFps());
 });
-status.textContent='v0.4.1 · inspection light toggle available · lava controls unchanged';
+status.textContent='v0.5.0 · hosted Sketchfab model above; prototype controls available below';
 })();
 </script></body></html>
