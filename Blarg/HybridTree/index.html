@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hybrid Tree · Visual Realism Showcase</title>
+<style>html,body{margin:0;background:#0a1012;color:#e0ebe7;font:14px system-ui}main{max-width:1200px;margin:auto;padding:16px}h1{font-size:24px}canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#0d1819;touch-action:none}.controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:14px 0}label{display:flex;gap:7px;align-items:center}input{accent-color:#91d6a0}button,select{background:#243d38;color:white;border:1px solid #58786b;padding:7px;border-radius:5px}a{color:#9bd9c1}small{color:#a3b6b1}</style></head><body><main>
+<h1>Hybrid Tree <small>v0.1.0 · Visual Realism Showcase</small></h1>
+<p>Explore organic geometry, physically based bark and foliage, real-time shadows, procedural wind shaders, and glowing veins. Drag to orbit; scroll to zoom.</p>
+<canvas id="view"></canvas><div class="controls"><label>Wind <input id="wind" type="range" min="0" max="3" step=".1" value=".8"></label><label>Sunlight <input id="sun" type="range" min="0" max="3" step=".1" value="1.3"></label><label>Vein glow <input id="veins" type="range" min="0" max="3" step=".1" value=".7"></label><label>Quality <select id="quality"><option value="1">High</option><option value=".75">Medium</option><option value=".5">Low</option></select></label><button id="pause">Pause motion</button><strong id="fps">FPS: —</strong></div>
+<p id="status">Loading Babylon.js…</p><small>Procedural demonstration, no generative AI. Real-time shadow mapping is used; full global illumination is not simulated.</small><p><a href="../index.html">Back to Blarg</a></p></main>
+<script src="https://cdn.babylonjs.com/babylon.js"></script><script>
+(()=>{'use strict';const B=window.BABYLON,canvas=document.querySelector('#view'),status=document.querySelector('#status');if(!B){status.textContent='Babylon.js failed to load';return;}
+const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true}),scene=new B.Scene(engine);scene.clearColor=new B.Color4(.035,.055,.062,1);scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogDensity=.012;scene.fogColor=new B.Color3(.08,.12,.12);
+const camera=new B.ArcRotateCamera('orbit',-.9,1.18,17,new B.Vector3(0,4,0),scene);camera.lowerRadiusLimit=7;camera.upperRadiusLimit=32;camera.attachControl(canvas,true);camera.wheelDeltaPercentage=.02;
+const ambient=new B.HemisphericLight('sky',new B.Vector3(-.3,1,.2),scene);ambient.intensity=.55;ambient.diffuse=new B.Color3(.66,.78,.9);ambient.groundColor=new B.Color3(.15,.17,.13);
+const sun=new B.DirectionalLight('sun',new B.Vector3(-.55,-1,-.65),scene);sun.position.set(9,19,11);sun.intensity=1.3;sun.diffuse=new B.Color3(1,.86,.66);
+const shadows=new B.ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;
+const bark=new B.PBRMaterial('bark',scene);bark.albedoColor=new B.Color3(.19,.14,.105);bark.roughness=.92;bark.metallic=0;
+const leaves=new B.PBRMaterial('leaves',scene);leaves.albedoColor=new B.Color3(.16,.32,.19);leaves.roughness=.84;leaves.metallic=0;leaves.backFaceCulling=false;
+const leaves2=new B.PBRMaterial('leaves2',scene);leaves2.albedoColor=new B.Color3(.25,.38,.16);leaves2.roughness=.8;leaves2.metallic=0;leaves2.backFaceCulling=false;
+const earth=new B.PBRMaterial('earth',scene);earth.albedoColor=new B.Color3(.14,.18,.125);earth.roughness=1;earth.metallic=0;
+const floor=B.MeshBuilder.CreateGround('forest floor',{width:70,height:70},scene);floor.material=earth;floor.receiveShadows=true;
+let seed=217;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+function tube(name,pts,radii,material,sides=10){const path=pts.map(p=>new B.Vector3(...p));const mesh=B.MeshBuilder.CreateTube(name,{path,radiusFunction:(i)=>radii[Math.min(i,radii.length-1)],tessellation:sides,cap:B.Mesh.CAP_ALL,updatable:false},scene);mesh.material=material;shadows.addShadowCaster(mesh);return mesh;}
+const trunk=[];const radii=[];for(let i=0;i<=20;i++){const t=i/20;trunk.push([.19*Math.sin(t*7)*t,9.2*t,.16*Math.sin(t*5)*t]);radii.push(.93*Math.pow(1-t,.82)+.055);}tube('tapered trunk',trunk,radii,bark,16);
+for(let i=0;i<12;i++){const a=i*Math.PI*2/12,dist=2.5+1.2*rnd(),pts=[];for(let j=0;j<=7;j++){const t=j/7;pts.push([Math.cos(a)*dist*t,.15+.24*(1-t)-.07*t,Math.sin(a)*dist*t]);}tube('exposed root',pts,pts.map((_,j)=>.28*Math.pow(1-j/7,1.3)+.012),bark,7);}
+const foliage=[];for(let i=0;i<25;i++){const a=i*2.39996,originY=3.1+5.1*rnd(),len=2.2+3.5*rnd(),start=trunk[Math.min(20,Math.round(originY/9.2*20))],pts=[];for(let j=0;j<=8;j++){const t=j/8;pts.push([start[0]+Math.cos(a)*len*t,originY+.4*t+1.7*t*t+.14*Math.sin(t*7+i),start[2]+Math.sin(a)*len*t]);}tube('branch',pts,pts.map((_,j)=>.25*Math.pow(1-j/8,1.25)+.018),bark,8);const tip=pts[8];
+for(let k=0;k<4;k++){const x=tip[0]+(rnd()-.5)*2.2,y=tip[1]+(rnd()-.5)*1.7,z=tip[2]+(rnd()-.5)*2.2;const cluster=B.MeshBuilder.CreateIcoSphere('leaf cluster',{radius:1,subdivisions:2},scene);cluster.position.set(x,y,z);cluster.scaling.set(.65+rnd()*.55,.42+rnd()*.4,.62+rnd()*.6);cluster.rotation.set(rnd(),rnd()*6,rnd());cluster.material=(i+k)%3?leaves:leaves2;shadows.addShadowCaster(cluster);foliage.push({mesh:cluster,phase:rnd()*6,base:cluster.position.clone()});}}
+const glowMat=new B.StandardMaterial('veins',scene);glowMat.disableLighting=true;glowMat.emissiveColor=new B.Color3(.95,.28,.07);
+const veins=[];for(let i=0;i<18;i++){const a=i*2.4,y=.4+i*.43,r=.94*Math.pow(1-y/9.2,.82)+.06,pts=[];for(let j=0;j<=5;j++){const t=j/5,ang=a+.32*t,yy=y+t*.9,rr=.94*Math.pow(Math.max(0,1-yy/9.2),.82)+.07;pts.push([Math.cos(ang)*(rr+.015),yy,Math.sin(ang)*(rr+.015)]);}const v=tube('glowing fissure',pts,pts.map(()=>.018),glowMat,5);veins.push(v);}
+const glow=new B.GlowLayer('bloom',scene);glow.intensity=.45;
+let wind=0,paused=false,last=performance.now(),count=0,measure=last;
+function resize(){engine.setHardwareScalingLevel(1/(Math.min(devicePixelRatio,1.5)*Number(document.querySelector('#quality').value)));engine.resize();}
+document.querySelector('#quality').onchange=resize;window.addEventListener('resize',resize);resize();
+document.querySelector('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume motion':'Pause motion';};
+engine.runRenderLoop(()=>{const now=performance.now();if(!paused)wind+=Math.min(.05,(now-last)/1000);last=now;const strength=Number(document.querySelector('#wind').value);sun.intensity=Number(document.querySelector('#sun').value);const emission=Number(document.querySelector('#veins').value);glowMat.emissiveColor.set(.95*emission,.28*emission,.07*emission);glow.intensity=.25+.3*emission;
+for(const f of foliage){f.mesh.position.x=f.base.x+Math.sin(wind*1.3+f.phase)*.08*strength;f.mesh.position.z=f.base.z+Math.cos(wind*.9+f.phase)*.06*strength;f.mesh.rotation.z=Math.sin(wind*1.6+f.phase)*.025*strength;}
+scene.render();count++;if(now-measure>1000){document.querySelector('#fps').textContent='FPS: '+Math.round(count*1000/(now-measure));count=0;measure=now;}});
+status.textContent='3D tree active · PBR materials · shadow mapping · procedural movement';})();
+</script></body></html>
